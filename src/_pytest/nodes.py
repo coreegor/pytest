@@ -269,13 +269,39 @@ class Node(abc.ABC, metaclass=NodeMeta):
 
     # Methods for ordering nodes.
 
+    def update_name(self, new_name: str) -> None:
+        """Update the node's name and reset its precomputed nodeid.
+
+        This is the recommended public API for renaming nodes (e.g., tests or
+        classes) during collection. It ensures that the nodeid and all
+        dependent reports stay consistent with the new name.
+        """
+        self.name = new_name
+        self._nodeid = None
+
     @property
     def nodeid(self) -> str:
-        """A ::-separated string denoting its collection tree address."""
+        """A unique ID that identifies the node in the collection tree.
+
+        The ID is a hierarchical string with components separated by '::'.
+        If the ID is not precomputed (or was invalidated), it is calculated
+        recursively based on the current name and the parent's nodeid.
+        """
+        if self._nodeid is None:
+            if self.parent is None or self.parent is self.session:
+                self._nodeid = self.name
+            else:
+                parentid = self.parent.nodeid
+                if parentid:
+                    self._nodeid = f"{parentid}::{self.name}"
+                else:
+                    self._nodeid = self.name
         return self._nodeid
 
     def __hash__(self) -> int:
-        return hash(self._nodeid)
+        if not hasattr(self, "_node_hash"):
+            self._node_hash = hash(self.nodeid)  # фиксируем при первом вызове
+        return self._node_hash
 
     def setup(self) -> None:
         pass
